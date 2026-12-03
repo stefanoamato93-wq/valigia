@@ -220,6 +220,12 @@
   .category.collapsed .items, .category.collapsed .add-row, .category.collapsed .cat-foot { display: none; }
 
   .items { list-style: none; margin: 0; padding: 0; }
+  .missing {
+    background: #fff; margin: 8px 10px; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-left: 5px solid #d35400;
+  }
+  .missing-head { padding: 13px 14px; font-weight: 700; font-size: 16px; background: #fff3e0; color: #b34700; }
+  .missing-cat { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
   .item {
     display: flex; align-items: center; gap: 12px;
     padding: 13px 14px; border-top: 1px solid var(--line); font-size: 16px;
@@ -765,9 +771,33 @@ function renderProgress() {
   hBar.classList.toggle("done", isDone);
 }
 
+function renderMissing(cats) {
+  // When less than 10% of items are still missing, list them at the top.
+  if (selectMode) return;
+  const { done, total } = totals();
+  const left = total - done;
+  if (!total || !left || left / total >= 0.10) return;
+  const box = document.createElement("div");
+  box.className = "missing";
+  box.innerHTML = '<div class="missing-head">&#9888; Mancano ' + left + '</div>';
+  const ul = document.createElement("ul");
+  ul.className = "items";
+  cats.forEach(cat => itemList(cat).filter(i => !i.packed).forEach(item => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = '<div class="check"></div><span class="label">' + esc(item.name) +
+      '</span><span class="missing-cat">' + esc(cat.name) + '</span>';
+    li.addEventListener("click", () => togglePacked(cat.id, item.id));
+    ul.appendChild(li);
+  }));
+  box.appendChild(ul);
+  listEl.appendChild(box);
+}
+
 function renderList() {
   listEl.innerHTML = "";
   const cats = catList();
+  renderMissing(cats);
   cats.forEach((cat, index) => {
     const palette = categoryPalette[Math.abs(cat.order) % categoryPalette.length];
     let its = itemList(cat);

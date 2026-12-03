@@ -28,6 +28,10 @@ Live: https://stefanoamato93-wq.github.io/valigia/
   check toggle. If the category is not fully packed, tapping it packs the whole
   category; if it is already full, tapping empties it. Undoable. (Always visible,
   no need to enter edit mode.)
+- **Mancano box:** when less than 10% of a tab's items are still unpacked
+  (and at least one is), an orange "Mancano N" card appears at the top of the
+  list with every missing item and its category. Tap one to pack it; the card
+  disappears at 100%. Hidden in Sposta selection mode (`renderMissing`).
 - **Da mettere** filter (next to the search box) hides packed items and
   fully-packed categories, so you only see what's left.
 - **Search** finds any item fast, lets you toggle it packed, or create a brand
