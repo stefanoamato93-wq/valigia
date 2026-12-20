@@ -73,7 +73,9 @@ Live: https://stefanoamato93-wq.github.io/valigia/
     labelled `auto`). Tapping the other season keeps that choice for 3 weeks,
     then it goes back to auto (`SEASON_KEEP_MS`).
   - **Lista completa** turns the filter off and shows everything.
-  - The card tells how many items are hidden for this trip.
+  - The card tells how many items are hidden for this trip. A small **Vedi**
+    button opens the hidden items as one small grey comma list (A-Z);
+    **Chiudi** hides it again (`showHidden`, not saved).
   - Progress %, Mancano box, category counts, category toggle and **Metti tutto**
     count only the items shown. **Svuota** empties everything.
   - Categories with nothing for this trip are hidden (shown again in edit mode).

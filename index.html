@@ -399,6 +399,11 @@
   .chip svg.ic { width: 15px; height: 15px; }
   .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
   .trip-note { font-size: 12px; color: var(--muted); }
+  .hid-toggle {
+    border: 1px solid var(--line); background: #fff; color: var(--brand); border-radius: 7px;
+    padding: 2px 8px; font: inherit; font-size: 11px; font-weight: 700; margin-left: 2px;
+  }
+  .hid-list { margin-top: 6px; font-size: 11px; line-height: 1.45; color: #9aa6a9; }
   .item-tag {
     display: none; background: none; border: none; color: var(--brand); padding: 4px 6px; line-height: 1;
   }
@@ -1246,11 +1251,27 @@ function renderTrip() {
     });
     chips.appendChild(b);
   });
-  let hidden = 0;
-  Object.values(state.cats).forEach(c => Object.values(c.items || {}).forEach(i => { if (!isVisible(i)) hidden++; }));
+  const hiddenNames = [];
+  Object.values(state.cats).forEach(c => Object.values(c.items || {}).forEach(i => { if (!isVisible(i)) hiddenNames.push(i.name); }));
+  hiddenNames.sort((a, b) => a.localeCompare(b, "it", { sensitivity: "base", numeric: true }));
+  const hidden = hiddenNames.length;
   const note = seasonIsAuto() ? (" \u00b7 " + (season === "estate" ? "Estate" : "Inverno") + " scelto per " + MONTHS[new Date().getMonth()]) : "";
-  document.getElementById("tripNote").textContent = hidden + " oggetti nascosti per questo viaggio" + note;
+  const noteEl = document.getElementById("tripNote");
+  noteEl.innerHTML = "";
+  noteEl.appendChild(document.createTextNode(hidden + " oggetti nascosti per questo viaggio" + note + " "));
+  if (hidden) {
+    const tg = document.createElement("button");
+    tg.className = "hid-toggle"; tg.textContent = showHidden ? "Chiudi" : "Vedi";
+    tg.addEventListener("click", () => { showHidden = !showHidden; renderTrip(); });
+    noteEl.appendChild(tg);
+    if (showHidden) {
+      const ls = document.createElement("div");
+      ls.className = "hid-list"; ls.textContent = hiddenNames.join(", ");
+      noteEl.appendChild(ls);
+    }
+  }
 }
+let showHidden = false;
 document.getElementById("tripAll").addEventListener("click", () => { allData.trip.on = !allData.trip.on; saveTrip(); });
 
 /* ---------- Tags modal ---------- */
