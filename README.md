@@ -57,8 +57,11 @@ Live: https://stefanoamato93-wq.github.io/valigia/
   row): tap it when you reach the end of a long category to collapse it and jump
   its header up under the sticky bar (`collapseFromBottom`).
 - **Che viaggio? (trip tags, Travel tab only, Dec 2026).** A card at the top
-  picks the trip: **Weekend / Viaggio lungo**, **Estate / Inverno** and the
-  activity chips **Mare, Trekking, Neve, Estero, Lavoro**. The list then shows
+  picks the trip: **Weekend / Viaggio lungo**, **Estate / Inverno**, the
+  transport chips **Volo, Treno, Auto** (`MEZZO_TAGS`, multi-select, stored in
+  `trip.mezzo`; e.g. Contenitori <100ml and Download content = Volo only) and the
+  activity chips **Mare, Trekking, Neve, Estero, Lavoro**. `TAG_UPDATES_V2` holds
+  the one-time tag fixes of 20 Dec 2026 (applied once, flag `allData.tagsV2`). The list then shows
   only what that trip needs:
   - an item with **no tags** is always shown (base items: documents, phone,
     toothbrush...);

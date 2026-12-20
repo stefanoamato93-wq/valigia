@@ -442,6 +442,7 @@
   <div class="trip-body">
     <div class="seg" id="segDur"></div>
     <div class="seg" id="segSeason"></div>
+    <div class="chips" id="tripMezzo"></div>
     <div class="chips" id="tripChips"></div>
     <div class="trip-note" id="tripNote"></div>
   </div>
@@ -584,9 +585,19 @@ const TAGS = [
   { id: "trekking", label: "Trekking" },
   { id: "neve",     label: "Neve" },
   { id: "estero",   label: "Estero" },
-  { id: "lavoro",   label: "Lavoro" }
+  { id: "lavoro",   label: "Lavoro" },
+  { id: "volo",     label: "Volo" },
+  { id: "treno",    label: "Treno" },
+  { id: "auto",     label: "Auto" }
 ];
 const ACT_TAGS = ["mare", "trekking", "neve", "estero", "lavoro"];
+const MEZZO_TAGS = ["volo", "treno", "auto"];
+// One-time tag fixes asked by Stefano on 20 Dec 2026 (applied once, by item name).
+const TAG_UPDATES_V2 = {
+  "contenitori <100ml": ["volo"], "download content": ["volo"],
+  "cell aziendale": [], "busta vestiti sporchi": [], "camicie": [], "tagliaunghie": [], "integratori": [],
+  "catarifrangente": ["lavoro"], "napajiri": ["inverno","trekking"], "libri": ["estate"]
+};
 const TAG_LABEL = Object.fromEntries(TAGS.map(t => [t.id, t.label]));
 // First tagging of the existing Travel list (by item name, lower case).
 const DEFAULT_TAGS = {
@@ -647,7 +658,11 @@ const IC = {
   globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 6 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-6-3.5-9s1-6.5 3.5-9z"/>'),
   briefcase: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>')
 };
-const ACT_IC = { mare: "wave", trekking: "mountain", neve: "ski", estero: "globe", lavoro: "briefcase" };
+const ACT_IC = { mare: "wave", trekking: "mountain", neve: "ski", estero: "globe", lavoro: "briefcase",
+                 volo: "plane", treno: "train", auto: "car" };
+IC.plane = SVG('<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>');
+IC.train = SVG('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>');
+IC.car = SVG('<path d="M5 16V12l2-5h10l2 5v4z"/><path d="M5 12h14"/><circle cx="8" cy="16.5" r="1.8"/><circle cx="16" cy="16.5" r="1.8"/>');
 function hydrateIcons(root) { (root || document).querySelectorAll("[data-ic]").forEach(el => { el.innerHTML = IC[el.dataset.ic] || ""; }); }
 
 /* Data model (keyed objects with stable IDs), now MULTI-LIST (tabs):
@@ -724,6 +739,7 @@ function normalizeAll(d) {
   out.active = (d && d.active && out.lists[d.active]) ? d.active : "travel";
   if (d && d.trip) out.trip = d.trip;
   if (d && d.tagsSeeded) out.tagsSeeded = true;
+  if (d && d.tagsV2) out.tagsV2 = true;
   return out;
 }
 /* One-time: tag the existing Travel items from DEFAULT_TAGS (items that have
@@ -735,12 +751,20 @@ function seedTags(d) {
     if (!Array.isArray(it.tags)) { it.tags = (DEFAULT_TAGS[it.name.trim().toLowerCase()] || []).slice(); touched = true; }
   }));
   if (!d.tagsSeeded) { d.tagsSeeded = true; touched = true; }
+  if (!d.tagsV2) {
+    Object.values(tr.cats).forEach(c => Object.values(c.items || {}).forEach(it => {
+      const u = TAG_UPDATES_V2[it.name.trim().toLowerCase()];
+      if (u) it.tags = u.slice();
+    }));
+    d.tagsV2 = true; touched = true;
+  }
   if (!d.trip) { d.trip = { on: true, long: false, acts: [], season: null, seasonAt: 0 }; touched = true; }
   return touched;
 }
 function normTrip(t) {
   t = t || {};
   return { on: t.on !== false, long: !!t.long, acts: Array.isArray(t.acts) ? t.acts.filter(a => ACT_TAGS.includes(a)) : [],
+           mezzo: Array.isArray(t.mezzo) ? t.mezzo.filter(a => MEZZO_TAGS.includes(a)) : [],
            season: (t.season === "estate" || t.season === "inverno") ? t.season : null, seasonAt: Number(t.seasonAt) || 0 };
 }
 
@@ -766,6 +790,7 @@ function tagActive(tag) {
   const t = allData.trip;
   if (tag === "lungo") return t.long;
   if (tag === "estate" || tag === "inverno") return tripSeason() === tag;
+  if (MEZZO_TAGS.includes(tag)) return t.mezzo.includes(tag);
   return t.acts.includes(tag);
 }
 function isVisible(it) {
@@ -1186,7 +1211,7 @@ function renderTrip() {
   allBtn.textContent = t.on ? "Lista completa" : "Lista completa \u2713";
   const season = tripSeason();
   const parts = [t.long ? "Viaggio lungo" : "Weekend", season === "estate" ? "Estate" : "Inverno"]
-    .concat(t.acts.map(a => TAG_LABEL[a]));
+    .concat(t.mezzo.map(a => TAG_LABEL[a])).concat(t.acts.map(a => TAG_LABEL[a]));
   document.getElementById("tripSum").textContent = t.on ? parts.join(" \u00b7 ") : "Tutti gli oggetti";
 
   const dur = document.getElementById("segDur"); dur.innerHTML = "";
@@ -1199,6 +1224,17 @@ function renderTrip() {
   se.append(
     segBtn("Estate", season === "estate", pickSeason("estate"), season === "estate" ? auto : ""),
     segBtn("Inverno", season === "inverno", pickSeason("inverno"), season === "inverno" ? auto : ""));
+  const mz = document.getElementById("tripMezzo"); mz.innerHTML = "";
+  MEZZO_TAGS.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "chip" + (t.mezzo.includes(a) ? " on" : "");
+    b.innerHTML = IC[ACT_IC[a]] + TAG_LABEL[a];
+    b.addEventListener("click", () => {
+      t.mezzo = t.mezzo.includes(a) ? t.mezzo.filter(x => x !== a) : t.mezzo.concat(a);
+      saveTrip();
+    });
+    mz.appendChild(b);
+  });
   const chips = document.getElementById("tripChips"); chips.innerHTML = "";
   ACT_TAGS.forEach(a => {
     const b = document.createElement("button");
