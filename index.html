@@ -365,6 +365,50 @@
     font-weight: 700; font-size: 14px; padding: 4px 6px; flex: 0 0 auto;
   }
 
+  /* ---- TRIP (tag filter, Travel tab only) ---- */
+  html, body, button, input { touch-action: manipulation; }
+  svg.ic { width: 18px; height: 18px; display: block; }
+  header h1 svg.ic { width: 22px; height: 22px; }
+  .trip-card {
+    background: var(--card); margin: 10px; border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); padding: 12px 14px;
+  }
+  .trip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .trip-title { font-weight: 800; font-size: 15px; }
+  .trip-sum { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .trip-all {
+    border: 1px solid var(--line); background: #fff; color: var(--muted);
+    border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .trip-all.on { background: var(--done-bg); color: var(--brand); border-color: var(--brand); }
+  .trip-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .trip-card.off .trip-body { display: none; }
+  .seg { display: flex; background: #eef2f3; border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button {
+    flex: 1; border: none; background: none; color: #55656a; border-radius: 8px;
+    padding: 8px 6px; font: inherit; font-size: 13px; font-weight: 700;
+  }
+  .seg button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .seg .auto { font-size: 10px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid #cfd9dc; background: #fff; color: #55656a; border-radius: 20px;
+    padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip svg.ic { width: 15px; height: 15px; }
+  .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .trip-note { font-size: 12px; color: var(--muted); }
+  .item-tag {
+    display: none; background: none; border: none; color: var(--brand); padding: 4px 6px; line-height: 1;
+  }
+  body.edit .item-tag { display: inline-block; }
+  .tagtxt { display: none; font-size: 11px; color: var(--muted); margin-top: 2px; text-decoration: none; }
+  body.edit .tagtxt { display: block; }
+  .sr-hidden { color: var(--amber); font-weight: 700; }
+  .modal .chips { margin-bottom: 10px; }
+  .modal-note { font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
+
   @media (max-width: 390px) {
     .section-title { align-items: flex-start; }
     .bulk-controls { width: 100%; }
@@ -376,15 +420,32 @@
 
 <header>
   <div class="head-top">
-    <h1><span>&#129523;</span> Valigia</h1>
+    <h1><span data-ic="suitcase"></span> Valigia</h1>
     <div class="head-right">
       <span class="hpct" id="hPct">0%</span>
-      <button class="gear" id="btnGear" title="Modifica">&#9881;</button>
+      <button class="gear" id="btnGear" title="Modifica"><span data-ic="gear" style="display:flex;justify-content:center"></span></button>
     </div>
   </div>
   <div class="tabs" id="tabs"></div>
   <div class="hbar"><span id="hBar"></span></div>
 </header>
+
+<!-- TRIP (Travel tab only) -->
+<div class="trip-card" id="tripCard">
+  <div class="trip-head">
+    <div>
+      <div class="trip-title">Che viaggio?</div>
+      <div class="trip-sum" id="tripSum"></div>
+    </div>
+    <button class="trip-all" id="tripAll">Lista completa</button>
+  </div>
+  <div class="trip-body">
+    <div class="seg" id="segDur"></div>
+    <div class="seg" id="segSeason"></div>
+    <div class="chips" id="tripChips"></div>
+    <div class="trip-note" id="tripNote"></div>
+  </div>
+</div>
 
 <!-- PROGRESS -->
 <div class="progress-card">
@@ -403,7 +464,7 @@
 <div class="searchbar">
   <div class="search-row">
     <div class="search-wrap">
-      <span class="search-ic">&#128269;</span>
+      <span class="search-ic" data-ic="search"></span>
       <input type="text" id="searchInput" placeholder="Cerca o aggiungi..." autocomplete="off">
       <button class="search-clear" id="searchClear" aria-label="Pulisci ricerca">&times;</button>
     </div>
@@ -470,6 +531,18 @@
   </div>
 </div>
 
+<!-- Tags modal -->
+<div class="modal-bg" id="modalTags">
+  <div class="modal">
+    <h3 id="tagsTitle">Tag</h3>
+    <div class="modal-note">Senza tag = sempre in lista. Con tag = solo se il viaggio ne ha almeno uno.</div>
+    <div class="chips" id="tagsChips"></div>
+    <div class="row">
+      <button class="btn-primary" id="tagsDone">Fatto</button>
+    </div>
+  </div>
+</div>
+
 <!-- Move modal -->
 <div class="modal-bg" id="modalMove">
   <div class="modal">
@@ -500,6 +573,83 @@ const DEFAULT_GYM = {
   "Zaino": ["Badge","Cell aziendale","Pc","Caricabatterie","Saponetta Internet","Jabra","Dentifricio","Spazzolino","Integratore","Ombrello"]
 };
 
+/* ---------- Trip tags (Travel tab) ----------
+   An item with no tags is always listed. An item with tags is listed only if
+   at least one of its tags is active for the current trip (OR rule). */
+const TAGS = [
+  { id: "lungo",    label: "Lungo" },
+  { id: "estate",   label: "Estate" },
+  { id: "inverno",  label: "Inverno" },
+  { id: "mare",     label: "Mare" },
+  { id: "trekking", label: "Trekking" },
+  { id: "neve",     label: "Neve" },
+  { id: "estero",   label: "Estero" },
+  { id: "lavoro",   label: "Lavoro" }
+];
+const ACT_TAGS = ["mare", "trekking", "neve", "estero", "lavoro"];
+const TAG_LABEL = Object.fromEntries(TAGS.map(t => [t.id, t.label]));
+// First tagging of the existing Travel list (by item name, lower case).
+const DEFAULT_TAGS = {
+  // Viaggio
+  "passaporto": ["estero"], "assicurazione sanitaria": ["estero"], "certificato vaccinale": ["estero"],
+  "imodium": ["lungo","estero"], "xamamina": ["lungo"], "melatonina": ["lungo","estero"],
+  "pillole alta quota": ["trekking"], "cerotti": ["lungo","trekking"], "libri": ["lungo"],
+  "download content": ["lungo"], "contenitori <100ml": ["lungo","estero"], "cuscino testa": ["lungo"],
+  "2a chiave macchina": ["lungo"], "regali ospiti": ["lungo"], "lucchetto": ["lungo","trekking"],
+  // Vestiti
+  "pantaloncini": ["estate"], "camicie": ["lungo","lavoro"], "maglioncini": ["inverno"],
+  "scarpe ginnastica": ["lungo"], "scarpe da cerimonia": ["lavoro"], "dude": ["estate"],
+  "scarpe barca": ["mare"], "scarpe trekking": ["trekking"], "scarpe antinfortunistiche": ["lavoro"],
+  "stivaletti pelle": ["inverno"], "stivaletti scamosciati": ["inverno"], "tuta": ["lungo"],
+  "pile": ["inverno","trekking"], "completo": ["lavoro"], "cravatta": ["lavoro"],
+  "cintura completo": ["lavoro"], "lucido scarpe": ["lavoro"], "busta vestiti sporchi": ["lungo"],
+  "giaccone": ["inverno"], "giacca pelle": ["inverno"], "giacca a vento madeira": ["trekking"],
+  "napajiri": ["inverno"], "poncho impermeabile": ["trekking"], "cappottino lungo": ["inverno"],
+  "cappellino": ["estate","mare","trekking"], "costumi": ["mare"], "guanti": ["inverno","neve"],
+  "pantaloni impermeabili": ["trekking","neve"], "pantaloni quechua": ["trekking"],
+  "scaldacollo": ["inverno","neve"], "cappello": ["inverno"], "calzamaglia": ["neve"],
+  "termica": ["neve","trekking"], "vestiti sci": ["neve"], "kway": ["trekking"], "catarifrangente": ["lungo"],
+  // Bagno
+  "deodorante roll": ["lungo"], "burrocacao": ["inverno","neve","trekking"], "integratori": ["lungo"],
+  "lamette": ["lungo"], "tagliaunghie": ["lungo"], "crema solare": ["mare","estate","neve","trekking"],
+  "autan": ["estate","trekking"], "pulitore mascherina": ["lungo"], "rasoio elettrico": ["lungo"],
+  "carica rasoio elettrico": ["lungo"], "shampoo secco": ["trekking"], "accappatoio": ["mare"],
+  "asciugamani": ["mare","trekking"], "asciugamano spiaggia": ["mare"], "ciabatte": ["mare","trekking"],
+  // Tech
+  "saponetta internet": ["lavoro"], "ipad": ["lungo"], "cell aziendale": ["lavoro"], "cassa musica": ["mare"],
+  "pc": ["lavoro"], "mouse": ["lavoro"], "jabra": ["lavoro"], "badge": ["lavoro"], "usb b to c": ["lungo"],
+  "caricabatterie pc": ["lavoro"], "adattatore prese": ["estero"],
+  // Accessori
+  "elastici palestra": ["lungo"], "ombrello": ["inverno"], "maschera occhi": ["lungo"],
+  "guanti palestra": ["lungo"], "maglietta palestra": ["lungo"], "pulisci airpods": ["lungo"],
+  "marsupio": ["trekking","estero"], "zaino": ["lungo","trekking"], "zainetto spiaggia": ["mare"],
+  "scarpe scoglio": ["mare"], "copri zaino": ["trekking"], "esim (revolut)": ["estero"],
+  "cosicchio sim": ["estero"], "occhialini": ["mare"], "ombrellone": ["mare"], "materassino": ["mare"],
+  "penna": ["estero"], "airtag": ["lungo","estero"], "scotch": ["lungo"], "lenzuola": ["trekking"],
+  "sacco a pelo": ["trekking"], "sacco lenzuolo": ["trekking"], "bastoncini trekking": ["trekking"],
+  "borraccia": ["trekking"]
+};
+
+/* ---------- Line icons (24x24, stroke currentColor) ---------- */
+const SVG = p => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+const IC = {
+  suitcase: SVG('<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M9 11v5M15 11v5"/>'),
+  gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  search: SVG('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+  trash: SVG('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  alert: SVG('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>'),
+  tag: SVG('<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>'),
+  sun: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  snowflake: SVG('<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/>'),
+  wave: SVG('<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><circle cx="16" cy="7" r="3"/>'),
+  mountain: SVG('<path d="M3 20l6-11 4 7 2-3 6 7z"/><path d="M9 9l1.5 3"/>'),
+  ski: SVG('<path d="M3 17l18 4M6 9l6 3 3 5"/><circle cx="16" cy="5" r="2"/><path d="M9 6l3 2"/>'),
+  globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 6 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-6-3.5-9s1-6.5 3.5-9z"/>'),
+  briefcase: SVG('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>')
+};
+const ACT_IC = { mare: "wave", trekking: "mountain", neve: "ski", estero: "globe", lavoro: "briefcase" };
+function hydrateIcons(root) { (root || document).querySelectorAll("[data-ic]").forEach(el => { el.innerHTML = IC[el.dataset.ic] || ""; }); }
+
 /* Data model (keyed objects with stable IDs), now MULTI-LIST (tabs):
    allData = { lists: { travel: {cats}, gym: {cats} }, active: "<id>" }
    each list: { cats: { <catId>: { name, order, collapsed, items: { <itemId>: { name, order, packed } } } } }
@@ -510,6 +660,8 @@ const FILTER_KEY = "valigia_filter_v1";
 const TAB_DEFS = [{ id: "travel", label: "Travel" }, { id: "gym", label: "Gym" }];
 
 let allData = loadAll();
+if (seedTags(allData)) { try { localStorage.setItem(KEY, JSON.stringify(allData)); } catch (e) {} }
+allData.trip = normTrip(allData.trip);
 let activeId = (allData.active && allData.lists[allData.active]) ? allData.active : "travel";
 let state = allData.lists[activeId];
 let editMode = false;
@@ -556,6 +708,7 @@ function normalize(s) {
     Object.keys(isrc).forEach(iid => {
       const it = isrc[iid] || {};
       items[iid] = { name: String(it.name || ""), order: Number(it.order) || 0, packed: !!it.packed };
+      if (Array.isArray(it.tags)) items[iid].tags = it.tags.filter(t => TAG_LABEL[t]);
     });
     cats[cid] = { name: String(c.name || ""), order: Number(c.order) || 0, collapsed: !!c.collapsed, items };
   });
@@ -569,7 +722,26 @@ function normalizeAll(d) {
   if (!out.lists.travel) out.lists.travel = seedFrom(DEFAULT);
   if (!out.lists.gym) out.lists.gym = seedFrom(DEFAULT_GYM);
   out.active = (d && d.active && out.lists[d.active]) ? d.active : "travel";
+  if (d && d.trip) out.trip = d.trip;
+  if (d && d.tagsSeeded) out.tagsSeeded = true;
   return out;
+}
+/* One-time: tag the existing Travel items from DEFAULT_TAGS (items that have
+   no tags field yet). Later edits are kept; new items start untagged. */
+function seedTags(d) {
+  let touched = false;
+  const tr = d.lists.travel;
+  Object.values(tr.cats).forEach(c => Object.values(c.items || {}).forEach(it => {
+    if (!Array.isArray(it.tags)) { it.tags = (DEFAULT_TAGS[it.name.trim().toLowerCase()] || []).slice(); touched = true; }
+  }));
+  if (!d.tagsSeeded) { d.tagsSeeded = true; touched = true; }
+  if (!d.trip) { d.trip = { on: true, long: false, acts: [], season: null, seasonAt: 0 }; touched = true; }
+  return touched;
+}
+function normTrip(t) {
+  t = t || {};
+  return { on: t.on !== false, long: !!t.long, acts: Array.isArray(t.acts) ? t.acts.filter(a => ACT_TAGS.includes(a)) : [],
+           season: (t.season === "estate" || t.season === "inverno") ? t.season : null, seasonAt: Number(t.seasonAt) || 0 };
 }
 
 /* ---------- Sorted views ---------- */
@@ -581,11 +753,33 @@ function itemList(cat) {
   return Object.entries(cat.items || {}).map(([id, i]) => ({ id, ...i }))
     .sort((a, b) => a.name.localeCompare(b.name, "it", { sensitivity: "base", numeric: true }));
 }
+/* ---------- Trip filter ---------- */
+const SEASON_KEEP_MS = 21 * 24 * 3600 * 1000;   // a hand-picked season holds 3 weeks, then back to auto
+function autoSeason() { const m = new Date().getMonth() + 1; return (m >= 5 && m <= 9) ? "estate" : "inverno"; }
+function tripSeason() {
+  const t = allData.trip;
+  return (t.season && Date.now() - t.seasonAt < SEASON_KEEP_MS) ? t.season : autoSeason();
+}
+function seasonIsAuto() { const t = allData.trip; return !(t.season && Date.now() - t.seasonAt < SEASON_KEEP_MS); }
+function tripFilterOn() { return activeId === "travel" && allData.trip.on; }
+function tagActive(tag) {
+  const t = allData.trip;
+  if (tag === "lungo") return t.long;
+  if (tag === "estate" || tag === "inverno") return tripSeason() === tag;
+  return t.acts.includes(tag);
+}
+function isVisible(it) {
+  if (!tripFilterOn()) return true;
+  const tags = it.tags || [];
+  return !tags.length || tags.some(tagActive);
+}
+function visItems(cat) { return itemList(cat).filter(isVisible); }
+
 function nextCatOrder() { return Object.values(state.cats).reduce((m, c) => Math.max(m, c.order || 0), -1) + 1; }
 function nextItemOrder(cat) { return Object.values(cat.items || {}).reduce((m, i) => Math.max(m, i.order || 0), -1) + 1; }
 function totals() {
   let done = 0, total = 0;
-  Object.values(state.cats).forEach(c => Object.values(c.items || {}).forEach(i => { total++; if (i.packed) done++; }));
+  Object.values(state.cats).forEach(c => Object.values(c.items || {}).forEach(i => { if (!isVisible(i)) return; total++; if (i.packed) done++; }));
   return { done, total };
 }
 
@@ -603,7 +797,7 @@ function addItem(cid, name, packed) {
   const cat = state.cats[cid]; if (!cat) return;
   const iid = uid();
   cat.items = cat.items || {};
-  cat.items[iid] = { name, order: nextItemOrder(cat), packed: !!packed };
+  cat.items[iid] = { name, order: nextItemOrder(cat), packed: !!packed, tags: [] };
   if (cat.collapsed) cat.collapsed = false;
   saveLocal(); render();
 }
@@ -630,10 +824,10 @@ function moveItems(targets, destCid) {
   targets.forEach(t => {
     if (!t || t.cid === destCid) return;
     const src = state.cats[t.cid]; const it = src && src.items[t.iid]; if (!it) return;
-    const data = { name: it.name, order: it.order, packed: it.packed };
+    const data = { name: it.name, order: it.order, packed: it.packed, tags: (it.tags || []).slice() };
     moved.push({ iid: t.iid, fromCid: t.cid, data });
     delete src.items[t.iid];
-    dest.items[t.iid] = { name: data.name, order: ord++, packed: data.packed };
+    dest.items[t.iid] = { name: data.name, order: ord++, packed: data.packed, tags: data.tags.slice() };
   });
   if (!moved.length) return;
   if (dest.collapsed) dest.collapsed = false;
@@ -644,7 +838,7 @@ function moveItems(targets, destCid) {
   showUndo(msg, () => {
     moved.forEach(m => {
       if (dest.items[m.iid]) delete dest.items[m.iid];
-      if (state.cats[m.fromCid]) state.cats[m.fromCid].items[m.iid] = { name: m.data.name, order: m.data.order, packed: m.data.packed };
+      if (state.cats[m.fromCid]) state.cats[m.fromCid].items[m.iid] = { name: m.data.name, order: m.data.order, packed: m.data.packed, tags: m.data.tags };
     });
     saveLocal(); render();
   });
@@ -699,6 +893,7 @@ function markAll(val, label) {
   Object.keys(state.cats).forEach(cid => {
     const items = state.cats[cid].items || {};
     Object.keys(items).forEach(iid => {
+      if (val && !isVisible(items[iid])) return;   // "Metti tutto" packs only this trip's items; "Svuota" empties all
       if (!!items[iid].packed !== val) { items[iid].packed = val; changed.push([cid, iid]); }
     });
   });
@@ -715,6 +910,7 @@ function markCategory(cid, val) {
   const cat = state.cats[cid]; if (!cat) return;
   const changed = [];
   Object.keys(cat.items || {}).forEach(iid => {
+    if (!isVisible(cat.items[iid])) return;
     if (!!cat.items[iid].packed !== val) { cat.items[iid].packed = val; changed.push(iid); }
   });
   if (!changed.length) return;
@@ -753,7 +949,7 @@ const categoryPalette = [
   { accent: "#795548", tint: "#efebe9" }
 ];
 
-function render() { renderProgress(); renderList(); refreshBulk(); if (searchRefresh) searchRefresh(); }
+function render() { renderTrip(); renderProgress(); renderList(); refreshBulk(); if (searchRefresh) searchRefresh(); }
 
 function renderProgress() {
   const { done, total } = totals();
@@ -779,10 +975,10 @@ function renderMissing(cats) {
   if (!total || !left || left / total >= 0.10) return;
   const box = document.createElement("div");
   box.className = "missing";
-  box.innerHTML = '<div class="missing-head">&#9888; Mancano ' + left + '</div>';
+  box.innerHTML = '<div class="missing-head" style="display:flex;align-items:center;gap:8px">' + IC.alert + ' Mancano ' + left + '</div>';
   const ul = document.createElement("ul");
   ul.className = "items";
-  cats.forEach(cat => itemList(cat).filter(i => !i.packed).forEach(item => {
+  cats.forEach(cat => visItems(cat).filter(i => !i.packed).forEach(item => {
     const li = document.createElement("li");
     li.className = "item";
     li.innerHTML = '<div class="check"></div><span class="label">' + esc(item.name) +
@@ -800,8 +996,10 @@ function renderList() {
   renderMissing(cats);
   cats.forEach((cat, index) => {
     const palette = categoryPalette[Math.abs(cat.order) % categoryPalette.length];
-    let its = itemList(cat);
+    let its = visItems(cat);
     const total = its.length;
+    // Trip filter: a category with nothing for this trip is hidden (edit mode still shows it).
+    if (!total && tripFilterOn() && Object.keys(cat.items || {}).length && !editMode) return;
     const doneCount = its.filter(i => i.packed).length;
     if (onlyTodo) its = its.filter(i => !i.packed);
     // In "Da mettere" filter mode, hide a category once everything in it is packed.
@@ -830,7 +1028,7 @@ function renderList() {
     catEdit.className = "cat-edit"; catEdit.innerHTML = "&#9998;";
     catEdit.addEventListener("click", (e) => { e.stopPropagation(); openRename("cat", cat.id, null, cat.name); });
     const catDel = document.createElement("button");
-    catDel.className = "cat-del"; catDel.innerHTML = "&#128465;";
+    catDel.className = "cat-del"; catDel.innerHTML = IC.trash;
     catDel.addEventListener("click", (e) => { e.stopPropagation(); deleteCat(cat.id); });
     const catSelAll = document.createElement("button");
     catSelAll.className = "cat-selall";
@@ -883,6 +1081,16 @@ function renderList() {
         const label = document.createElement("span");
         label.className = "label";
         label.textContent = item.name;
+        if (activeId === "travel") {
+          const tt = document.createElement("small");
+          tt.className = "tagtxt";
+          tt.textContent = (item.tags && item.tags.length) ? item.tags.map(t => TAG_LABEL[t]).join(" \u00b7 ") : "sempre";
+          label.appendChild(tt);
+        }
+        const tagBtn = document.createElement("button");
+        tagBtn.className = "item-tag"; tagBtn.innerHTML = IC.tag; tagBtn.title = "Tag viaggio";
+        tagBtn.addEventListener("click", (e) => { e.stopPropagation(); openTags(cat.id, item.id); });
+        if (activeId !== "travel") tagBtn.style.display = "none";
         const move = document.createElement("button");
         move.className = "item-move"; move.innerHTML = "&#8644;"; move.title = "Sposta in un'altra categoria";
         const edit = document.createElement("button");
@@ -896,7 +1104,7 @@ function renderList() {
         edit.addEventListener("click", (e) => { e.stopPropagation(); openRename("item", cat.id, item.id, item.name); });
         del.addEventListener("click", (e) => { e.stopPropagation(); deleteItem(cat.id, item.id); });
 
-        li.append(check, label, move, edit, del);
+        li.append(check, label, tagBtn, move, edit, del);
       }
       ul.appendChild(li);
     });
@@ -956,7 +1164,87 @@ document.getElementById("toastUndo").addEventListener("click", () => {
 document.getElementById("btnGear").addEventListener("click", () => {
   if (selectMode) exitSelect();
   editMode = !editMode; document.body.classList.toggle("edit", editMode);
+  render();
 });
+
+/* ---------- Trip card ---------- */
+const tripCard = document.getElementById("tripCard");
+const MONTHS = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+function saveTrip() { saveLocal(); render(); }
+function segBtn(label, on, fn, extra) {
+  const b = document.createElement("button");
+  b.className = on ? "on" : ""; b.innerHTML = label + (extra || "");
+  b.addEventListener("click", fn); return b;
+}
+function renderTrip() {
+  if (activeId !== "travel") { tripCard.style.display = "none"; return; }
+  tripCard.style.display = "";
+  const t = allData.trip;
+  tripCard.classList.toggle("off", !t.on);
+  const allBtn = document.getElementById("tripAll");
+  allBtn.classList.toggle("on", !t.on);
+  allBtn.textContent = t.on ? "Lista completa" : "Lista completa \u2713";
+  const season = tripSeason();
+  const parts = [t.long ? "Viaggio lungo" : "Weekend", season === "estate" ? "Estate" : "Inverno"]
+    .concat(t.acts.map(a => TAG_LABEL[a]));
+  document.getElementById("tripSum").textContent = t.on ? parts.join(" \u00b7 ") : "Tutti gli oggetti";
+
+  const dur = document.getElementById("segDur"); dur.innerHTML = "";
+  dur.append(
+    segBtn("Weekend", !t.long, () => { t.long = false; saveTrip(); }),
+    segBtn("Viaggio lungo", t.long, () => { t.long = true; saveTrip(); }));
+  const auto = seasonIsAuto() ? '<span class="auto">auto</span>' : "";
+  const se = document.getElementById("segSeason"); se.innerHTML = "";
+  const pickSeason = s => () => { t.season = s; t.seasonAt = Date.now(); if (s === autoSeason()) { t.season = null; t.seasonAt = 0; } saveTrip(); };
+  se.append(
+    segBtn("Estate", season === "estate", pickSeason("estate"), season === "estate" ? auto : ""),
+    segBtn("Inverno", season === "inverno", pickSeason("inverno"), season === "inverno" ? auto : ""));
+  const chips = document.getElementById("tripChips"); chips.innerHTML = "";
+  ACT_TAGS.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "chip" + (t.acts.includes(a) ? " on" : "");
+    b.innerHTML = IC[ACT_IC[a]] + TAG_LABEL[a];
+    b.addEventListener("click", () => {
+      t.acts = t.acts.includes(a) ? t.acts.filter(x => x !== a) : t.acts.concat(a);
+      saveTrip();
+    });
+    chips.appendChild(b);
+  });
+  let hidden = 0;
+  Object.values(state.cats).forEach(c => Object.values(c.items || {}).forEach(i => { if (!isVisible(i)) hidden++; }));
+  const note = seasonIsAuto() ? (" \u00b7 " + (season === "estate" ? "Estate" : "Inverno") + " scelto per " + MONTHS[new Date().getMonth()]) : "";
+  document.getElementById("tripNote").textContent = hidden + " oggetti nascosti per questo viaggio" + note;
+}
+document.getElementById("tripAll").addEventListener("click", () => { allData.trip.on = !allData.trip.on; saveTrip(); });
+
+/* ---------- Tags modal ---------- */
+const modalTags = document.getElementById("modalTags");
+const tagsChips = document.getElementById("tagsChips");
+let tagsTarget = null;
+function openTags(cid, iid) {
+  const it = state.cats[cid] && state.cats[cid].items[iid]; if (!it) return;
+  tagsTarget = { cid, iid };
+  document.getElementById("tagsTitle").textContent = "Tag: " + it.name;
+  drawTagChips(); modalTags.classList.add("open");
+}
+function drawTagChips() {
+  const it = tagsTarget && state.cats[tagsTarget.cid] && state.cats[tagsTarget.cid].items[tagsTarget.iid];
+  if (!it) return;
+  it.tags = it.tags || [];
+  tagsChips.innerHTML = "";
+  TAGS.forEach(tg => {
+    const b = document.createElement("button");
+    b.className = "chip" + (it.tags.includes(tg.id) ? " on" : "");
+    b.textContent = tg.label;
+    b.addEventListener("click", () => {
+      it.tags = it.tags.includes(tg.id) ? it.tags.filter(x => x !== tg.id) : it.tags.concat(tg.id);
+      saveLocal(); drawTagChips(); render();
+    });
+    tagsChips.appendChild(b);
+  });
+}
+document.getElementById("tagsDone").addEventListener("click", () => { tagsTarget = null; modalTags.classList.remove("open"); });
+modalTags.addEventListener("click", e => { if (e.target === modalTags) { tagsTarget = null; modalTags.classList.remove("open"); } });
 
 /* ---------- Tabs (Travel / Gym) ---------- */
 const tabsEl = document.getElementById("tabs");
@@ -1146,7 +1434,7 @@ const searchClear = document.getElementById("searchClear");
 
 function allItemsFlat() {
   const out = [];
-  catList().forEach(cat => itemList(cat).forEach(it => out.push({ cid: cat.id, catName: cat.name, id: it.id, name: it.name, packed: it.packed })));
+  catList().forEach(cat => itemList(cat).forEach(it => out.push({ cid: cat.id, catName: cat.name, id: it.id, name: it.name, packed: it.packed, hidden: !isVisible(it) })));
   return out;
 }
 function renderSearch() {
@@ -1169,14 +1457,15 @@ function renderSearch() {
     row.className = "sr-item" + (it.packed ? " done" : "");
     const main = document.createElement("div");
     main.className = "sr-main";
-    main.innerHTML = '<div class="sr-name">' + esc(it.name) + '</div><div class="sr-cat">' + esc(it.catName) + '</div>';
+    main.innerHTML = '<div class="sr-name">' + esc(it.name) + '</div><div class="sr-cat">' + esc(it.catName) +
+      (it.hidden ? ' \u00b7 <span class="sr-hidden">non in questo viaggio</span>' : '') + '</div>';
     main.addEventListener("click", () => togglePackedFromSearch(it));
     const add = document.createElement("button");
     add.className = "sr-add" + (it.packed ? " added" : "");
     add.innerHTML = it.packed ? "&#10003; Fatto" : "+ Metti";
     add.addEventListener("click", (e) => { e.stopPropagation(); togglePackedFromSearch(it); });
     const del = document.createElement("button");
-    del.className = "sr-del"; del.innerHTML = "&#128465;";
+    del.className = "sr-del"; del.innerHTML = IC.trash;
     del.setAttribute("aria-label", "Elimina " + it.name);
     del.addEventListener("click", (e) => { e.stopPropagation(); deleteItem(it.cid, it.id); });
     row.append(main, add, del);
@@ -1217,6 +1506,7 @@ searchInput.addEventListener("input", renderSearch);
 searchClear.addEventListener("click", () => { searchInput.value = ""; renderSearch(); searchInput.focus(); });
 searchRefresh = renderSearch;
 
+hydrateIcons();
 renderTabs();
 render();
 </script>

@@ -56,6 +56,28 @@ Live: https://stefanoamato93-wq.github.io/valigia/
   category also has a **▲ Chiudi categoria** button at its bottom (below the add
   row): tap it when you reach the end of a long category to collapse it and jump
   its header up under the sticky bar (`collapseFromBottom`).
+- **Che viaggio? (trip tags, Travel tab only, Dec 2026).** A card at the top
+  picks the trip: **Weekend / Viaggio lungo**, **Estate / Inverno** and the
+  activity chips **Mare, Trekking, Neve, Estero, Lavoro**. The list then shows
+  only what that trip needs:
+  - an item with **no tags** is always shown (base items: documents, phone,
+    toothbrush...);
+  - an item **with tags** shows only if at least one of its tags is active
+    (OR rule). `Lungo` is active on Viaggio lungo, `Estate`/`Inverno` follow the
+    season, the others follow the chips. Examples: Passaporto = Estero;
+    Costumi = Mare; Crema solare = Mare, Estate, Neve, Trekking; PC = Lavoro.
+  - **Season is preselected by month** (May-Sep = Estate, otherwise Inverno,
+    labelled `auto`). Tapping the other season keeps that choice for 3 weeks,
+    then it goes back to auto (`SEASON_KEEP_MS`).
+  - **Lista completa** turns the filter off and shows everything.
+  - The card tells how many items are hidden for this trip.
+  - Progress %, Mancano box, category counts, category toggle and **Metti tutto**
+    count only the items shown. **Svuota** empties everything.
+  - Categories with nothing for this trip are hidden (shown again in edit mode).
+  - **Search** finds hidden items too, marked "non in questo viaggio".
+  - **Edit tags:** in edit mode each Travel item shows its tags in grey (or
+    "sempre") and a tag button that opens a chip picker. New items start with no
+    tags (always shown).
 - **Undo toast** on every destructive or bulk action (delete item, delete
   category, Metti tutto, Svuota, move single/bulk, mark category packed/empty).
 
@@ -85,7 +107,14 @@ works on `state.cats` exactly as in the single-list version. Switching tabs
 re-points `state` and re-renders. Tabs are a fixed set (`TAB_DEFS`): Travel and
 Gym.
 
-- `packed` (boolean) is the only per-item state. Default seed is everything
+- `tags` (array of `TAGS` ids: `lungo, estate, inverno, mare, trekking, neve,
+  estero, lavoro`) per Travel item. On first load after the tag release,
+  `seedTags()` fills every item that has no `tags` field from `DEFAULT_TAGS`
+  (by lower-case name) once and sets `allData.tagsSeeded`. Renamed items keep
+  their tags. The trip lives in `allData.trip = { on, long, acts: [..],
+  season: null|"estate"|"inverno", seasonAt }`. Visibility is `isVisible(item)`;
+  lists use `visItems(cat)`.
+- `packed` (boolean) is the only per-item packing state. Default seed is everything
   `packed: false`.
 - Item display order is **always alphabetical** (`itemList` sorts by `name`,
   Italian locale, case-insensitive, `numeric` on so "2a chiave" sorts naturally).
@@ -152,6 +181,10 @@ maskable crop never clips it.
 - **Add another tab:** add an entry to `TAB_DEFS` (`{ id, label }`), add a
   matching default object, and seed/normalise it in `loadAll` / `normalizeAll`
   the same way `gym` is handled.
+- **Add a trip tag:** add it to `TAGS`; if it is a chip on the card, also to
+  `ACT_TAGS`, `ACT_IC` and an `IC` icon. Default tags for seed items: `DEFAULT_TAGS`.
+- **Icons:** simple line SVGs in the `IC` map (no emoji), placed with
+  `data-ic="<name>"` in HTML (`hydrateIcons()`) or `IC.<name>` in JS.
 - **Rename categories / add categories:** do it in the app (edit mode), or edit
   the relevant `DEFAULT*` object.
 - **Colours:** `--brand` / `--brand-dark` CSS vars for the theme; per-category
