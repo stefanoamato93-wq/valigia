@@ -145,17 +145,31 @@ Gym.
   either, Travel seeds from `DEFAULT` and Gym from `DEFAULT_GYM`. `valigia_v1` is
   left in place, not deleted.
 
-## Storage / sync
+## Storage / sync (phone + PC, since 20 Dec 2026)
 
-Data lives in the browser's `localStorage`, so it is **per-device** and works
-fully offline. There is no login and nothing leaves the device.
-
-Cross-device sync is **not** enabled yet. The groceries app syncs via its
-Firebase Realtime Database, but that database's security rules are locked to its
-own room, so this app cannot write to it. To add sync later, either (a) open the
-groceries Firebase project and add a rule allowing a `valigia` node, or (b)
-create a dedicated Firebase project and drop its config in. The data model is
-already shaped for a keyed Realtime-DB write path.
+- **Local copy first:** the whole `allData` is kept in `localStorage`
+  (`valigia_v2`), so the app opens at once and works offline.
+- **Shared copy:** Firebase RTDB project `groceries-d6616`, node
+  `taskApp/valigia` (open node like the tasks app and Patagonia; top-level
+  nodes are denied by the rules). No sign-in. Firebase loads in the background
+  (dynamic import, `startSync()`).
+- **Document:** `{ lists, trip, tagsSeeded, tagsV2, lastEdit, by }`. The open
+  tab (`active`) and the "Da mettere" filter stay per device.
+- **Rule (`onRemote`):** on every snapshot, the copy with the newer `lastEdit`
+  wins. Local newer → upload (`pushNow`); remote newer → replace local
+  (`applyRemote`); equal → nothing (own echo). Every edit goes through
+  `saveLocal()`, which stamps `lastEdit = Date.now()` and uploads after 400 ms;
+  `saveLocal(false)` saves without counting as an edit (tab switch, applied
+  remote data).
+- **First sync:** old data with no `lastEdit` counts **0** if it is still the
+  untouched default list (`isPristine`), else **1**. So the device with real
+  edits (Stefano's phone) wins over a fresh/default one (the PC), whichever
+  connects first.
+- RTDB drops empty arrays, so an item that comes back with no `tags` field is
+  read as `tags: []` (always shown).
+- **Sync dot** left of the % in the header: green = synced, yellow = saving,
+  red = error, faint = offline (local copy only).
+- Last write wins on the whole document; fine for one person on two devices.
 
 ## Install icon (pin / add to home screen)
 

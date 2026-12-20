@@ -59,6 +59,10 @@
   .tab-btn.active { background: #fff; color: var(--brand); }
   .tab-btn:active { background: rgba(255,255,255,0.28); }
   .tab-btn.active:active { background: #f0f4f5; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.35); flex: 0 0 auto; }
+  .sync-dot.ok { background: #7ee2a8; }
+  .sync-dot.busy { background: #ffd27a; }
+  .sync-dot.err { background: #ff8a8a; }
   .hpct {
     background: rgba(255,255,255,0.2); color: #fff;
     font-weight: 800; font-size: 14px; padding: 4px 11px; border-radius: 20px;
@@ -427,6 +431,7 @@
   <div class="head-top">
     <h1><span data-ic="suitcase"></span> Valigia</h1>
     <div class="head-right">
+      <span class="sync-dot off" id="syncDot" title="Offline: copia sul dispositivo"></span>
       <span class="hpct" id="hPct">0%</span>
       <button class="gear" id="btnGear" title="Modifica"><span data-ic="gear" style="display:flex;justify-content:center"></span></button>
     </div>
@@ -705,7 +710,96 @@ function loadAll() {
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
   return d;
 }
-function saveLocal() { try { allData.active = activeId; localStorage.setItem(KEY, JSON.stringify(allData)); } catch (e) {} }
+function saveLocal(isEdit) {
+  if (isEdit !== false) { allData.lastEdit = Date.now(); schedulePush(); }
+  try { allData.active = activeId; localStorage.setItem(KEY, JSON.stringify(allData)); } catch (e) {}
+}
+
+/* ---------- Sync (Firebase RTDB, node taskApp/valigia) ----------
+   One shared document: { lists, trip, tagsSeeded, tagsV2, lastEdit, by }.
+   Rule on every snapshot: the copy with the newer lastEdit wins.
+   Local newer -> upload; remote newer -> replace local. The open tab stays per device.
+   Old data with no lastEdit counts 0 if it is still the untouched default list, else 1,
+   so a device with real edits beats a fresh one on the first sync. */
+const SYNC_ROOT = "taskApp/valigia";
+const DEVICE_KEY = "valigia_device_v1";
+const firebaseConfig = {
+  apiKey: "AIzaSyBAlnSafWq49z3D6o8fFUr5saSVsj5GDD8",
+  authDomain: "groceries-d6616.firebaseapp.com",
+  databaseURL: "https://groceries-d6616-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "groceries-d6616",
+  storageBucket: "groceries-d6616.firebasestorage.app",
+  messagingSenderId: "594673376000",
+  appId: "1:594673376000:web:e554686a4fe4f860b9b1e5"
+};
+let fdb = null, fRef = null, fSet = null, pushTimer = null, syncState = "off";
+const DEVICE = (() => { try { let d = localStorage.getItem(DEVICE_KEY); if (!d) { d = uid(); localStorage.setItem(DEVICE_KEY, d); } return d; } catch (e) { return uid(); } })();
+function isPristine(d) {
+  const same = (list, def) => {
+    const cats = Object.values((list && list.cats) || {});
+    const names = Object.keys(def);
+    if (cats.length !== names.length) return false;
+    return cats.every(c => {
+      const want = def[c.name]; if (!want) return false;
+      const items = Object.values(c.items || {});
+      return items.length === want.length && items.every(i => !i.packed && want.includes(i.name));
+    });
+  };
+  return same(d.lists.travel, DEFAULT) && same(d.lists.gym, DEFAULT_GYM);
+}
+function localStamp() { return Number(allData.lastEdit) || (isPristine(allData) ? 0 : 1); }
+function syncDoc() {
+  return { lists: JSON.parse(JSON.stringify(allData.lists)), trip: allData.trip, tagsSeeded: !!allData.tagsSeeded,
+           tagsV2: !!allData.tagsV2, lastEdit: localStamp(), by: DEVICE };
+}
+function schedulePush() {
+  if (!fdb) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, 400);
+}
+function pushNow() {
+  if (!fdb) return;
+  clearTimeout(pushTimer); pushTimer = null;
+  setSync("busy");
+  fSet(fRef(fdb, SYNC_ROOT), syncDoc()).then(() => setSync("ok")).catch(e => { console.error(e); setSync("err"); });
+}
+function applyRemote(v) {
+  const d = normalizeAll({ lists: v.lists, trip: v.trip, tagsSeeded: v.tagsSeeded, tagsV2: v.tagsV2, active: activeId });
+  // RTDB drops empty arrays: an item with no tags field here means "no tags" (always shown).
+  Object.values(d.lists).forEach(l => Object.values(l.cats).forEach(c => Object.values(c.items).forEach(i => { if (!Array.isArray(i.tags)) i.tags = []; })));
+  d.trip = normTrip(d.trip);
+  d.lastEdit = Number(v.lastEdit) || 0;
+  allData = d;
+  state = allData.lists[activeId] || allData.lists.travel;
+  selected.clear();
+  saveLocal(false);
+  const y = window.scrollY;
+  render(); window.scrollTo(0, y);
+}
+function onRemote(v) {
+  if (!v || !v.lists) { pushNow(); return; }              // first device ever: upload
+  const r = Number(v.lastEdit) || 0, l = localStamp();
+  if (l > r) { pushNow(); return; }                        // this device has newer edits
+  if (r > l) applyRemote(v);                               // another device has newer edits
+  setSync("ok");
+}
+function setSync(s) {
+  syncState = s;
+  const el = document.getElementById("syncDot"); if (!el) return;
+  el.className = "sync-dot " + s;
+  el.title = s === "ok" ? "Sincronizzato" : s === "busy" ? "Salvo\u2026" : s === "err" ? "Errore di sync" : "Offline: copia sul dispositivo";
+}
+function startSync() {
+  Promise.all([
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js")
+  ]).then(([fa, fd]) => {
+    fRef = fd.ref; fSet = fd.set;
+    fdb = fd.getDatabase(fa.initializeApp(firebaseConfig));
+    fd.onValue(fd.ref(fdb, ".info/connected"), s => { if (!s.val() && syncState !== "busy") setSync("off"); });
+    fd.onValue(fRef(fdb, SYNC_ROOT), snap => onRemote(snap.val()), e => { console.error(e); setSync("err"); });
+  }).catch(e => { console.error(e); setSync("off"); });
+}
 function loadFilter() { try { return localStorage.getItem(FILTER_KEY) === "1"; } catch (e) { return false; } }
 function saveFilter() { try { localStorage.setItem(FILTER_KEY, onlyTodo ? "1" : "0"); } catch (e) {} }
 
@@ -745,6 +839,7 @@ function normalizeAll(d) {
   if (d && d.trip) out.trip = d.trip;
   if (d && d.tagsSeeded) out.tagsSeeded = true;
   if (d && d.tagsV2) out.tagsV2 = true;
+  if (d && d.lastEdit) out.lastEdit = Number(d.lastEdit) || 0;
   return out;
 }
 /* One-time: tag the existing Travel items from DEFAULT_TAGS (items that have
@@ -1321,7 +1416,7 @@ function switchTab(id) {
   if (editMode) { editMode = false; document.body.classList.remove("edit"); }
   activeId = id;
   state = allData.lists[id];
-  saveLocal();
+  saveLocal(false);   // tab choice is per device, not an edit
   renderTabs();
   render();
 }
@@ -1566,6 +1661,7 @@ searchRefresh = renderSearch;
 hydrateIcons();
 renderTabs();
 render();
+startSync();
 </script>
 </body>
 </html>
